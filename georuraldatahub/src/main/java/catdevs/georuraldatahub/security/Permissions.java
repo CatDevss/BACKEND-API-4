@@ -9,6 +9,7 @@ public final class Permissions {
     public static final String BUCKET_DELETE = "hasRole('GESTOR')";
     public static final String FILES_READ = OPERATIONAL_READ;
     public static final String FILES_DOWNLOAD = DATA_READ;
+    public static final String FILES_PUBLISH = "hasAnyRole('GESTOR','ANALISTA')";
     public static final String SOURCES_READ = OPERATIONAL_READ;
     public static final String SOURCES_CREATE = "hasRole('GESTOR')";
     public static final String SOURCES_UPDATE = DATA_READ;

@@ -109,7 +109,7 @@ public class EnvironmentalIndicatorRepository {
     public Page<VersionOption> versions(long dataset, String search, int page, int size) {
         String from = " FROM conjunto_arquivo ca JOIN arquivo a ON a.arq_id=ca.arq_id JOIN versao v ON v.arq_id=a.arq_id "
                 + "JOIN ingestao i ON i.ing_id=a.ing_id JOIN dicionario d ON d.dic_id=i.dic_id JOIN fonte s ON s.fon_id=d.fon_id "
-                + "WHERE ca.con_id=? AND v.ver_status='TRATADA' AND v.ver_localizacao LIKE 'tratada/%' AND LOWER(a.arq_nome) LIKE ? "
+                + "WHERE ca.con_id=? AND v.ver_status IN ('TRATADA','PUBLICADA') AND v.ver_localizacao LIKE 'tratada/%' AND LOWER(a.arq_nome) LIKE ? "
                 + "AND (LOWER(v.ver_localizacao) LIKE '%.geojson' OR LOWER(v.ver_localizacao) LIKE '%.json' OR LOWER(v.ver_localizacao) LIKE '%.csv') "
                 + "AND NOT EXISTS (SELECT 1 FROM camada c WHERE c.ver_id=v.ver_id)";
         String term = "%" + search.toLowerCase(java.util.Locale.ROOT) + "%";

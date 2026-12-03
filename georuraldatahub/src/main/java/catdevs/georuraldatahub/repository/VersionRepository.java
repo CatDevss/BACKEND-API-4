@@ -22,8 +22,8 @@ public interface VersionRepository extends JpaRepository<Version, Long> {
     Optional<Version> findFirstByFile_IdAndStatusInOrderByVersionNumberDesc(Long fileId,
             Collection<VersionStatus> statuses);
 
-    Optional<Version> findFirstByFile_IdAndStatusAndLocationStartingWithOrderByVersionNumberDesc(
-            Long fileId, VersionStatus status, String locationPrefix);
+    Optional<Version> findFirstByFile_IdAndStatusInAndLocationStartingWithOrderByVersionNumberDesc(
+            Long fileId, java.util.Collection<VersionStatus> status, String locationPrefix);
 
     // Uma consulta por conjunto, sem carregar entidades/LOBs nem montar um IN com
     // todos os arquivos.
