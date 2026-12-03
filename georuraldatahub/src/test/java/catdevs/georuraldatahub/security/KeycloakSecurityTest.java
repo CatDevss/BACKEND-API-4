@@ -54,7 +54,10 @@ class KeycloakSecurityTest {
     /** Um endpoint por regra de {@link Permissions}: GET /teste/{nome da constante}. */
     @RestController
     static class Endpoints {
+        @PreAuthorize(Permissions.AUDIT_READ) @GetMapping("/teste/AUDIT_READ") String audit() { return "ok"; }
+        @PreAuthorize(Permissions.BUCKET_DELETE) @GetMapping("/teste/BUCKET_DELETE") String bucketDelete() { return "ok"; }
         @PreAuthorize(Permissions.FILES_READ) @GetMapping("/teste/FILES_READ") String a() { return "ok"; }
+        @PreAuthorize(Permissions.FILES_DOWNLOAD) @GetMapping("/teste/FILES_DOWNLOAD") String download() { return "ok"; }
         @PreAuthorize(Permissions.SOURCES_READ) @GetMapping("/teste/SOURCES_READ") String b() { return "ok"; }
         @PreAuthorize(Permissions.SOURCES_CREATE) @GetMapping("/teste/SOURCES_CREATE") String c() { return "ok"; }
         @PreAuthorize(Permissions.SOURCES_UPDATE) @GetMapping("/teste/SOURCES_UPDATE") String d() { return "ok"; }
@@ -73,19 +76,22 @@ class KeycloakSecurityTest {
 
     /** Mesma matriz do front-end (src/access/session.ts). */
     static final Map<String, Set<String>> MATRIZ = Map.ofEntries(
-            Map.entry("FILES_READ", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA", "AUDITOR")),
-            Map.entry("SOURCES_READ", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA", "AUDITOR")),
+            Map.entry("AUDIT_READ", Set.of("AUDITOR")),
+            Map.entry("BUCKET_DELETE", Set.of("GESTOR")),
+            Map.entry("FILES_READ", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA")),
+            Map.entry("FILES_DOWNLOAD", Set.of("GESTOR", "OPERADOR", "ANALISTA")),
+            Map.entry("SOURCES_READ", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA")),
             Map.entry("SOURCES_CREATE", Set.of("GESTOR")),
             Map.entry("SOURCES_UPDATE", Set.of("GESTOR", "OPERADOR", "ANALISTA")),
-            Map.entry("DICTIONARIES_READ", Set.of("GESTOR", "OPERADOR", "ANALISTA", "AUDITOR")),
+            Map.entry("DICTIONARIES_READ", Set.of("GESTOR", "OPERADOR", "ANALISTA")),
             Map.entry("DICTIONARIES_MANAGE", Set.of("GESTOR")),
             Map.entry("DICTIONARIES_GENERATE", Set.of("GESTOR", "OPERADOR")),
-            Map.entry("DATASETS_READ", Set.of("GESTOR", "OPERADOR", "ANALISTA", "AUDITOR")),
+            Map.entry("DATASETS_READ", Set.of("GESTOR", "OPERADOR", "ANALISTA")),
             Map.entry("DATASETS_MANAGE", Set.of("OPERADOR")),
             Map.entry("REPORTS_DELETE", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA")),
-            Map.entry("MAP_READ", Set.of("GESTOR", "OPERADOR", "ANALISTA", "AUDITOR")),
+            Map.entry("MAP_READ", Set.of("GESTOR", "OPERADOR", "ANALISTA")),
             Map.entry("INGESTION_RUN", Set.of("OPERADOR")),
-            Map.entry("QUARANTINE_READ", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA", "AUDITOR")),
+            Map.entry("QUARANTINE_READ", Set.of("ADMIN", "GESTOR", "OPERADOR", "ANALISTA")),
             Map.entry("QUARANTINE_MANAGE", Set.of("OPERADOR")),
             Map.entry("USERS_MANAGE", Set.of("ADMIN")));
 

@@ -385,16 +385,35 @@ BEGIN
 END;
 /
 
+-- A importação classifica a camada depois de carregar as feições.
 CREATE OR REPLACE TRIGGER trg_camada_metadados BEFORE
     UPDATE ON camada
     FOR EACH ROW
+DECLARE
+    v_esperado NUMBER;
+    v_tipo_min NUMBER;
+    v_tipo_max NUMBER;
 BEGIN
     IF :new.con_id <> :old.con_id
-    OR :new.ver_id <> :old.ver_id
-    OR :new.cam_srid <> :old.cam_srid
-    OR :new.cam_tipo_geom <> :old.cam_tipo_geom
-    OR :new.cam_data_criacao <> :old.cam_data_criacao THEN
-        raise_application_error(-20003, 'Somente nome e descricao da camada podem ser alterados.');
+       OR :new.ver_id <> :old.ver_id
+       OR :new.cam_srid <> :old.cam_srid
+       OR :new.cam_data_criacao <> :old.cam_data_criacao THEN
+        raise_application_error(-20003, 'Identidade, SRID e data de criacao da camada sao imutaveis.');
+    END IF;
+
+    IF :new.cam_tipo_geom <> :old.cam_tipo_geom THEN
+        v_esperado := CASE :new.cam_tipo_geom
+            WHEN 'POINT' THEN 1 WHEN 'LINESTRING' THEN 2 WHEN 'POLYGON' THEN 3
+            WHEN 'MULTIPOINT' THEN 5 WHEN 'MULTILINESTRING' THEN 6 WHEN 'MULTIPOLYGON' THEN 7
+        END;
+        SELECT MIN(MOD(f.fei_geometria.sdo_gtype, 100)), MAX(MOD(f.fei_geometria.sdo_gtype, 100))
+          INTO v_tipo_min, v_tipo_max
+          FROM feicao f
+         WHERE f.cam_id = :old.cam_id;
+        IF :old.cam_tipo_geom <> 'MIXED' OR v_esperado IS NULL OR v_tipo_min IS NULL
+           OR v_tipo_min <> v_esperado OR v_tipo_max <> v_esperado THEN
+            raise_application_error(-20003, 'O tipo deve corresponder a todas as feicoes da camada em carga.');
+        END IF;
     END IF;
 END;
 /
@@ -792,38 +811,25 @@ DECLARE
     v_usr_id   NUMBER;
     v_ing_id   NUMBER;
 BEGIN
-    BEGIN
-        SELECT
-            usr_id
-        INTO v_usr_id
-        FROM
-            ingestao
-        WHERE
-            ing_id = coalesce(:new.ing_id,
-                              :old.ing_id);
-
-    EXCEPTION
-        WHEN no_data_found THEN
-            v_usr_id := NULL;
-    END;
+    v_ing_id := coalesce(:new.ing_id, :old.ing_id);
+    v_usr_id := coalesce(:new.usr_id, :old.usr_id);
+    IF v_usr_id IS NULL AND v_ing_id IS NOT NULL THEN
+        SELECT usr_id INTO v_usr_id FROM ingestao WHERE ing_id = v_ing_id;
+    END IF;
 
     IF inserting THEN
         v_acao := 'INSERT';
-        v_ing_id := :new.ing_id;
-        v_detalhes := 'Registro enviado para quarentena | Motivo: ' || :new.qua_motivo;
+        v_detalhes := 'Quarentena ID: ' || :new.qua_id || ' | Motivo: ' || :new.qua_motivo;
     ELSIF updating THEN
         v_acao := 'UPDATE';
-        v_ing_id := :new.ing_id;
-        v_detalhes := 'Quarentena atualizada ID: '
-                      || :old.qua_id
-                      || ' | Status: '
-                      || :old.qua_status
-                      || ' -> '
-                      || :new.qua_status;
-
-    ELSIF deleting THEN
+        v_detalhes := 'Quarentena ID: ' || :new.qua_id || ' | Status: '
+                      || :old.qua_status || ' -> ' || :new.qua_status;
+        IF nvl(:new.qua_tratamento, chr(0)) <> nvl(:old.qua_tratamento, chr(0)) THEN
+            v_detalhes := v_detalhes || ' | Tratamento anterior: ' || :old.qua_tratamento
+                          || ' | Tratamento atual: ' || :new.qua_tratamento;
+        END IF;
+    ELSE
         v_acao := 'DELETE';
-        v_ing_id := :old.ing_id;
         v_detalhes := 'Registro de quarentena removido ID: ' || :old.qua_id;
     END IF;
 
@@ -835,7 +841,7 @@ BEGIN
         aud_acao,
         aud_detalhes
     ) VALUES ( v_usr_id,
-               NULL,
+               coalesce(:new.arq_id, :old.arq_id),
                v_ing_id,
                'QUARENTENA',
                v_acao,

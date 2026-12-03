@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import catdevs.georuraldatahub.service.BucketService;
+import catdevs.georuraldatahub.service.BucketDeletionService;
 
 @RestController
 @RequestMapping("/bucket")
@@ -22,8 +24,18 @@ public class BucketController {
 
     private final BucketService bucketService;
 
-    public BucketController(BucketService bucketService) {
+    private final BucketDeletionService deletionService;
+
+    public BucketController(BucketService bucketService, BucketDeletionService deletionService) {
         this.bucketService = bucketService;
+        this.deletionService = deletionService;
+    }
+
+    @PreAuthorize(Permissions.BUCKET_DELETE)
+    @DeleteMapping
+    public ResponseEntity<Void> deleteObject(@RequestParam String objectName) {
+        deletionService.delete(objectName);
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize(Permissions.FILES_READ)

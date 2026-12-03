@@ -12,11 +12,13 @@ Use Oracle com **Spatial e DBMS_CLOUD** disponíveis. No SQL Developer, conecte-
 | 4 | `geodatalake_credencial_modelo.sql` | Criar a credencial de acesso ao bucket. Preencha seu usuário OCI e Auth Token antes de executar. |
 | 5 | `geodatalake_indicadores_mapa.sql` | Criar a projeção de cálculo, os indicadores, a gravação do histórico e a função do mapa. |
 
-Os objetos de relatórios e exclusões fazem parte de `geodatalake_ddl.sql`.
+Os objetos de relatórios e exclusões fazem parte de `geodatalake_ddl.sql`. Para a consulta de imóveis do CAR, aplique também `geodatalake_imoveis_car.sql` após o DDL. O script cria o índice de feições por camada.
 
 No script do bucket, ajuste `bucket_uri` e `credential_name` para seu ambiente. O nome da credencial deve ser o mesmo usado em `DBMS_CLOUD.CREATE_CREDENTIAL`. Não salve credenciais preenchidas no Git.
 
 O cadastro da projeção requer permissão no catálogo MDSYS. Confira os erros após cada arquivo antes de continuar. Os scripts contêm DDL e COMMIT: use uma sessão sem alterações pendentes. Em banco já instalado, aplique somente os objetos necessários.
+
+Para atualizar um banco existente na Sprint Final, execute `atualizar_sprint_final.sql` com **F5** no SQL Developer, conectado ao schema do backend. O script substitui apenas as triggers de metadados de camada e de auditoria da quarentena e mostra os erros de compilação. Depois teste uma importação de camada poligonal. A trilha de quarentena passa a registrar o responsável, o arquivo e a observação de tratamento.
 
 Confira a compilação:
 

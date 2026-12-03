@@ -72,9 +72,17 @@ public class QuarantineService {
     /** Encerra a análise e preserva os dados rejeitados e o relatório original. */
     @Transactional
     public QuarantineResponseDTO resolve(Long id, Long userId, String treatment) {
+        return completeReview(lockForReview(id, userId), treatment);
+    }
+
+    Quarantine lockForReview(Long id, Long userId) {
         activeUser(userId);
         Quarantine quarantine = locked(id);
         ensureOwner(quarantine, userId);
+        return quarantine;
+    }
+
+    QuarantineResponseDTO completeReview(Quarantine quarantine, String treatment) {
         quarantine.setTreatment(validTreatment(treatment));
         quarantine.setStatus(RESOLVED);
         quarantine.setDateResolution(LocalDateTime.now());

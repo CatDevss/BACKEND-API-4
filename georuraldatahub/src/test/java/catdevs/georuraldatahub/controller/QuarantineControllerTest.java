@@ -31,7 +31,9 @@ class QuarantineControllerTest {
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         var user = new User(); user.setId(3L); user.setName("Analista"); user.setUserStatus(1);
         when(users.findEntityById(3L)).thenReturn(user);
-        mvc = MockMvcBuilders.standaloneSetup(new QuarantineController(new QuarantineService(repository, users)))
+        mvc = MockMvcBuilders.standaloneSetup(new QuarantineController(new QuarantineService(repository, users),
+                org.mockito.Mockito.mock(catdevs.georuraldatahub.service.QuarantineReviewService.class), null,
+                new catdevs.georuraldatahub.security.KeycloakProperties(false, null, null)))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
     @Test void volunteerWorkflowRecordsPersonObservationAndResolution() throws Exception {
