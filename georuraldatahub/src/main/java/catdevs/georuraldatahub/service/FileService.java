@@ -91,7 +91,7 @@ public class FileService {
     @Transactional(rollbackFor = Exception.class)
     public FileResponseDTO uploadToSource(MultipartFile file, Long sourceId, Long userId, Long dictionaryId)
             throws Exception {
-        return ingest(file, null, userId, sourceId, null, dictionaryId, DataIngestionType.UPLOAD, null);
+        return ingest(file, null, userId, sourceId, null, dictionaryId, DataIngestionType.UPLOAD, null, null);
     }
 
     /** Endpoint de compatibilidade: envia para a fonte e já associa ao dataset. */
@@ -104,7 +104,7 @@ public class FileService {
     @Transactional(rollbackFor = Exception.class)
     public FileResponseDTO uploadFile(MultipartFile multipartFile, Long datasetId, Long userId, Long sourceId,
             Long dictionaryId) throws Exception {
-        return ingest(multipartFile, datasetId, userId, sourceId, null, dictionaryId, DataIngestionType.UPLOAD, null);
+        return ingest(multipartFile, datasetId, userId, sourceId, null, dictionaryId, DataIngestionType.UPLOAD, null, null);
     }
 
     /** Ingere um arquivo vindo de coleta automática e associa ao dataset. */
@@ -119,7 +119,13 @@ public class FileService {
             Long datasetId, Long userId, Long sourceId, Long dictionaryId, String connector) throws Exception {
         var file = new DownloadedMultipartFile(collected.filename(),
                 collected.format().equals("csv") ? "text/csv" : "application/geo+json", collected.content());
-        return ingest(file, datasetId, userId, sourceId, collected, dictionaryId, DataIngestionType.API, connector);
+        return ingest(file, datasetId, userId, sourceId, collected, dictionaryId, DataIngestionType.API, connector, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public FileResponseDTO uploadQuarantineCorrection(MultipartFile file, Long sourceId, Long userId, Long quarantineId)
+            throws Exception {
+        return ingest(file, null, userId, sourceId, null, null, DataIngestionType.UPLOAD, null, quarantineId);
     }
 
     /**
@@ -127,7 +133,8 @@ public class FileService {
      * versões.
      */
     private FileResponseDTO ingest(MultipartFile multipartFile, Long datasetId, Long userId, Long sourceId,
-            CollectedData collected, Long dictionaryId, DataIngestionType ingestionType, String connector)
+            CollectedData collected, Long dictionaryId, DataIngestionType ingestionType, String connector,
+            Long quarantineId)
             throws Exception {
         String hash = calculateHash(multipartFile);
 
@@ -137,7 +144,7 @@ public class FileService {
         Dictionary dictionary = dictionaryService.acquireForValidation(sourceId, dictionaryId);
         // O bloqueio da fonte também evita duplicidade entre uploads e coletas
         // agendadas.
-        if (fileRepository.existsByHashAndIngestion_Dictionary_Source_Id(hash, sourceId)) {
+        if (quarantineId == null && fileRepository.existsByHashAndIngestion_Dictionary_Source_Id(hash, sourceId)) {
             throw new DuplicateFileException(
                     "Este conteúdo já foi enviado para esta fonte. Selecione o arquivo existente para compor o conjunto.");
         }
@@ -178,6 +185,15 @@ public class FileService {
             report = FileValidationReport.of(dictionary.getId(), dictionary.getVersion(), records);
         }
         boolean approved = report.status().equals("VALIDO");
+        if (!approved && quarantineId != null) {
+            String details = report.records().stream().filter(row -> !row.valid()).limit(5)
+                    .map(row -> (row.recordIndex() < 0 ? "Arquivo" : "Registro " + row.recordIndex())
+                            + ": " + String.join(", ", row.errors()))
+                    .collect(java.util.stream.Collectors.joining(" | "));
+            throw new IllegalArgumentException("O arquivo ainda contém erros. " + details);
+        }
+        String storageFilename = quarantineId == null ? sanitizedFilename
+                : "~revisao-" + quarantineId + "_" + sanitizedFilename;
         String reportJson = mapper.writeValueAsString(report);
         byte[] accepted;
         if (!approved) {
@@ -193,13 +209,13 @@ public class FileService {
                 accepted = validationService.acceptedContent(input, prepared == null ? format : "geojson", records);
             }
         }
-        String treatedFilename = sanitizedFilename
+        String treatedFilename = storageFilename
                 + (prepared == null || java.util.Set.of("json", "geojson").contains(format)
                         ? ""
                         : raster ? ".raster.json" : ".geojson");
         // O original é preservado para auditoria; aprovação exige o arquivo inteiro
         // válido.
-        String location = bucketService.uploadToSourceRawZone(multipartFile, sourceId, hash, sanitizedFilename);
+        String location = bucketService.uploadToSourceRawZone(multipartFile, sourceId, hash, storageFilename);
 
         List<String> uploaded = new ArrayList<>();
         uploaded.add(location);
@@ -376,6 +392,20 @@ public class FileService {
         String summary = report.status() + "; validos=" + report.validRecords()
                 + "; rejeitados=" + report.rejectedRecords() + "; codigos=" + codes;
         return summary.substring(0, Math.min(summary.length(), 500));
+    }
+
+    public OriginalDownload downloadOriginal(Long fileId) {
+        File file = fileRepository.findById(fileId).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Arquivo não encontrado."));
+        if (file.getLocation() == null || file.getLocation().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Arquivo original indisponível no bucket.");
+        }
+        String name = file.getName() == null ? "" : file.getName().replaceAll("[/\\\\\\p{Cntrl}]", "_").trim();
+        return new OriginalDownload(name.isEmpty() ? "arquivo-" + fileId : name,
+                bucketService.openObject(file.getLocation()));
+    }
+
+    public record OriginalDownload(String name, InputStream content) {
     }
 
     @Transactional(readOnly = true)

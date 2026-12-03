@@ -38,7 +38,7 @@
       },
       {
         "name": "AUDITOR",
-        "description": "Auditor: consulta de linhagem, execuções e auditoria (somente leitura)"
+        "description": "Auditor: consulta aos registros de auditoria (somente leitura)"
       }
     ]
   },

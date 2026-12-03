@@ -291,6 +291,10 @@ mvn spring-boot:run
 mvn clean package
 ```
 
+No terminal do Dev Container, execute `mvn -Pdevcontainer spring-boot:run` dentro de
+`georuraldatahub`. O perfil grava os artefatos na pasta temporária do container
+e evita erros de permissão ao gravar em `target` na pasta montada do Windows.
+
 <br>
 
 > *Se a string JDBC apontar para uma Wallet local (ex.: `TNS_ADMIN=./wallet`), certifique-se de que a pasta da Wallet exista no caminho esperado.*

@@ -45,7 +45,7 @@ class SpatialLayerCompatibilityTest {
         when(files.findLockedById(7L)).thenReturn(Optional.of(file));
         var version = new Version(); version.setId(10L); version.setVersionNumber(2); version.setFile(file); version.setStatus(VersionStatus.TRATADA);
         version.setLocation("tratada/teste.geojson");
-        when(versions.findFirstByFile_IdAndStatusAndLocationStartingWithOrderByVersionNumberDesc(7L, VersionStatus.TRATADA, "tratada/"))
+        when(versions.findFirstByFile_IdAndStatusInAndLocationStartingWithOrderByVersionNumberDesc(7L, java.util.Set.of(VersionStatus.TRATADA, VersionStatus.PUBLICADA), "tratada/"))
                 .thenReturn(Optional.of(version));
         when(versions.findById(10L)).thenReturn(Optional.of(version));
         when(versions.findFirstByFile_IdOrderByVersionNumberDesc(7L)).thenReturn(Optional.of(version));

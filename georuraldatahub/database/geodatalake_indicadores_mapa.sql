@@ -482,6 +482,12 @@ CREATE OR REPLACE PACKAGE pkg_indicadores_ambientais AUTHID definer AS
         p_config    CLOB
     ) RETURN CLOB;
 
+    FUNCTION data_da_feicao (
+        p_atributos json_object_t,
+        p_papel     VARCHAR2,
+        p_camada    NUMBER
+    ) RETURN DATE;
+
     -- Calcula os sete indicadores, grava o historico e retorna JSON; a transacao e confirmada pelo chamador.
 
     PROCEDURE calcular (
@@ -497,6 +503,39 @@ CREATE OR REPLACE PACKAGE BODY pkg_indicadores_ambientais AS
 
     c_tol   CONSTANT NUMBER := 0.01; -- metros em SIRGAS2000 / Albers Brasil local
     c_regra CONSTANT VARCHAR2(30) := 'GEORURAL-1.3';
+
+    FUNCTION data_da_feicao (
+        p_atributos json_object_t,
+        p_papel     VARCHAR2,
+        p_camada    NUMBER
+    ) RETURN DATE IS
+        v_texto VARCHAR2(4000) := p_atributos.get_string('data_evento');
+        v_prodes NUMBER;
+        v_data DATE;
+    BEGIN
+        IF v_texto IS NULL AND p_papel = 'desmatamento' THEN
+            SELECT COUNT(*) INTO v_prodes
+            FROM camada c
+            JOIN versao v ON v.ver_id = c.ver_id
+            JOIN arquivo a ON a.arq_id = v.arq_id
+            JOIN ingestao i ON i.ing_id = a.ing_id
+            JOIN dicionario d ON d.dic_id = i.dic_id
+            JOIN fonte f ON f.fon_id = d.fon_id
+            WHERE c.cam_id = p_camada AND f.fon_nome = 'INPE - PRODES';
+
+            IF v_prodes = 1 THEN
+                v_texto := p_atributos.get_string('image_date');
+            END IF;
+        END IF;
+
+        IF regexp_like(v_texto, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') THEN
+            v_data := to_date(v_texto DEFAULT NULL ON CONVERSION ERROR, 'FXYYYY-MM-DD');
+        END IF;
+        IF v_data IS NULL THEN
+            raise_application_error(-20124, 'Feicao sem data valida (YYYY-MM-DD) na camada ' || p_camada || '.');
+        END IF;
+        RETURN v_data;
+    END;
 
     -- Transforma para Albers Brasil e valida a geometria; nao usa a inversa local.
 
@@ -779,7 +818,7 @@ CREATE OR REPLACE PACKAGE BODY pkg_indicadores_ambientais AS
 
                     IF p_desde IS NOT NULL THEN
                         v_details := json_object_t.parse(f.fei_atributos);
-                        v_date := data_iso(v_details.get_string('data_evento'));
+                        v_date := data_da_feicao(v_details, p_papel, v_cam);
                         IF v_date < p_desde
                         OR v_date > p_ate THEN
                             CONTINUE;
@@ -1326,7 +1365,7 @@ IS
                 END IF;
                 IF from_date IS NOT NULL THEN
                     attrs := json_object_t.parse(f.fei_atributos);
-                    date_value := TO_DATE ( attrs.get_string('data_evento'), 'FXYYYY-MM-DD' );
+                    date_value := pkg_indicadores_ambientais.data_da_feicao(attrs, role_name, layer_id);
                     IF date_value < from_date
                     OR date_value > p_until THEN
                         CONTINUE;
