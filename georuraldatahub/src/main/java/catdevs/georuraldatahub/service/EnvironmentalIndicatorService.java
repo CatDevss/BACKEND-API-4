@@ -150,7 +150,8 @@ public class EnvironmentalIndicatorService {
         }
     }
 
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    // Mesmo isolamento do relatorio agrupado ao executar pr_calcular_indicador.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public JsonNode calculateAndSave(long featureId, String indicator, JsonNode parameters) {
         positive(featureId);
         if (!java.util.Set.of("icv", "irl", "iapp", "isap", "iae", "idesmat", "ifc").contains(indicator)

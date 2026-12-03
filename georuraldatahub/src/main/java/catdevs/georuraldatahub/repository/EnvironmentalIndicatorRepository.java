@@ -58,9 +58,10 @@ public class EnvironmentalIndicatorRepository {
     public Page<LayerOption> layers(String search, int page, int size, Long dataset, String type, String source,
             boolean polygon) {
         String where = " WHERE v.ver_status IN ('TRATADA','PUBLICADA') AND EXISTS (SELECT 1 FROM feicao f WHERE f.cam_id=c.cam_id) "
-                + "AND (LOWER(c.cam_nome) LIKE ? OR LOWER(co.con_nome) LIKE ?)";
+                + "AND (LOWER(c.cam_nome) LIKE ? OR LOWER(co.con_nome) LIKE ? OR LOWER(a.arq_nome) LIKE ?)";
         var args = new java.util.ArrayList<Object>();
         String term = "%" + search.toLowerCase(java.util.Locale.ROOT) + "%";
+        args.add(term);
         args.add(term);
         args.add(term);
         if (dataset != null) {
@@ -268,11 +269,12 @@ public class EnvironmentalIndicatorRepository {
                 "terrai_nome", "TERRAI_NOME", "ti_nome", "TI_NOME", "nome_ti", "NOME_TI",
                 "nome_uc", "NOME_UC", "NM_UC", "NM_MUN", "nm_mun", "NM_MUNICIP",
                 "nome", "NOME", "name", "NAME", "nom_imovel", "NOM_IMOVEL", "NM_IMOVEL",
-                "NM_BIOMA", "nm_bioma", "Bioma", "bioma")
+                "NM_BIOMA", "nm_bioma", "Bioma", "bioma",
+                "cod_imovel", "COD_IMOVEL", "cod_im", "COD_IM", "uuid", "UUID")
                 .map(key -> "TRIM(JSON_VALUE(f.fei_atributos, '$." + key
                         + "' RETURNING VARCHAR2(1000) NULL ON ERROR))")
                 .collect(java.util.stream.Collectors.joining(","))
-                + ",'Area sem nome ('||" + fallbackId + "||')')";
+                + ",TRIM(f.fei_id_origem),'Feicao '||" + fallbackId + ")";
     }
 
     private static final String HISTORY_INDICATOR = "CASE WHEN JSON_EXISTS(h.calc_resultado,'$.ICV') AND JSON_EXISTS(h.calc_resultado,'$.IFC') THEN 'todos' "
