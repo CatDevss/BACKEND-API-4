@@ -237,4 +237,13 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>devcontainer</id>
+            <build>
+                <directory>${java.io.tmpdir}/georuraldatahub-target</directory>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

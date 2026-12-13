@@ -57,24 +57,33 @@ public ResponseEntity<SourceResponseDTO> create(...)
 
 | Constante | Permissão no front | Perfis | Endpoints |
 |---|---|---|---|
-| `FILES_READ` | `files.read` | todos | GET `/arquivos/**`, `/fontes/{id}/arquivos`, `/bucket/**`, `/tratamentos/**`, `/rasters/**` |
-| `SOURCES_READ` | `sources.read` | todos | GET `/fontes`, `/fontes/{id}`, `/fontes/conectores/**` |
+| `AUDIT_READ` | `audit.read` | AUDITOR | GET `/auditorias` |
+| `BUCKET_DELETE` | `bucket.delete` | GESTOR | DELETE `/bucket?objectName=...` |
+| `FILES_READ` | `files.read` | ADMIN, GESTOR, OPERADOR, ANALISTA | GET `/arquivos/**`, `/fontes/{id}/arquivos`, `/bucket/**`, `/tratamentos/**`, `/rasters/**` |
+| `FILES_DOWNLOAD` | `files.download` | GESTOR, OPERADOR, ANALISTA | GET `/arquivos/{id}/download` |
+| `SOURCES_READ` | `sources.read` | ADMIN, GESTOR, OPERADOR, ANALISTA | GET `/fontes`, `/fontes/{id}`, `/fontes/conectores/**` |
 | `SOURCES_CREATE` | `sources.create` | GESTOR | POST `/fontes` |
 | `SOURCES_UPDATE` | `sources.update` | GESTOR, OPERADOR, ANALISTA | PUT `/fontes/{id}`, PATCH ativar/desativar |
-| `DICTIONARIES_READ` | `dictionaries.read` | GESTOR, OPERADOR, ANALISTA, AUDITOR | GET dicionários |
+| `DICTIONARIES_READ` | `dictionaries.read` | GESTOR, OPERADOR, ANALISTA | GET dicionários |
 | `DICTIONARIES_MANAGE` | `dictionaries.manage` | GESTOR | POST/PUT/DELETE dicionários e versões |
 | `DICTIONARIES_GENERATE` | `dictionaries.generate` | GESTOR, OPERADOR | POST `gerar-arquivo`, `gerar-coleta` |
-| `DATASETS_READ` | `datasets.read` | GESTOR, OPERADOR, ANALISTA, AUDITOR | GET `/conjuntos/**` |
+| `DATASETS_READ` | `datasets.read` | GESTOR, OPERADOR, ANALISTA | GET `/conjuntos/**` |
 | `DATASETS_MANAGE` | `datasets.manage` | OPERADOR | POST/PUT/DELETE `/conjuntos`, associar/desassociar arquivos |
 | `INGESTION_RUN` | `ingestion.run` | OPERADOR | upload, coleta, verificação, tratamento, criação/importação/combinação de camadas |
-| `MAP_READ` | `map.read` | GESTOR, OPERADOR, ANALISTA, AUDITOR | `/ambiental/**`, `/imoveis/**` (cálculo de indicadores), `/camadas/{id}/geojson`, exportação xlsx |
-| `QUARANTINE_READ` | `quarantine.read` | todos | GET `/quarentenas/**` |
-| `QUARANTINE_MANAGE` | `quarantine.manage` | OPERADOR | assumir, observação e resolver |
+| `MAP_READ` | `map.read` | GESTOR, OPERADOR, ANALISTA | `/ambiental/**`, `/imoveis/**` (cálculo de indicadores), `/camadas/{id}/geojson`, exportação xlsx |
+| `QUARANTINE_READ` | `quarantine.read` | ADMIN, GESTOR, OPERADOR, ANALISTA | GET `/quarentenas/**` |
+| `QUARANTINE_MANAGE` | `quarantine.manage` | OPERADOR | assumir, observação, resolver e reavaliar |
 | `REPORTS_DELETE` | `reports.delete` | ADMIN, GESTOR, OPERADOR, ANALISTA | reservado para os endpoints de relatórios |
 | `USERS_MANAGE` | — | ADMIN | GET `/usuarios` |
 | `AUTHENTICATED` | — | qualquer usuário logado | GET `/usuarios/me` |
 
 Respostas: **401** sem token ou com token inválido/expirado; **403** quando o perfil não tem permissão.
+
+Para apresentar os fluxos, use autenticação com Keycloak ativa no portal e na API.
+
+- Entre como `auditor` para consultar a tabela de auditoria. Atribua apenas o realm role `AUDITOR` a quem deve acessar exclusivamente essa tela.
+- Entre como `gestor` para listar e excluir objetos no menu **Bucket**. Use um objeto de teste sem vínculo no catálogo. Arquivos, versões e relatórios vinculados são protegidos. A credencial OCI do backend precisa de permissão de exclusão no bucket.
+- Entre como `operador`, assuma a ocorrência e escolha **Corrigir e reavaliar**. Corrija os registros ou envie um arquivo corrigido. A validação usa o dicionário mais recente da fonte. Quando aprovada, a revisão gera um novo arquivo em **Arquivos** e o ID fica na observação da quarentena. Se o arquivo estiver associado a um conjunto, adicione a revisão ao conjunto pela tela **Conjuntos**. Para encerrar somente a investigação, use **Resolver análise**.
 
 Ao criar um endpoint novo, coloque o `@PreAuthorize`. O teste `ControllerPermissionsTest`
 falha se algum endpoint ficar sem regra.

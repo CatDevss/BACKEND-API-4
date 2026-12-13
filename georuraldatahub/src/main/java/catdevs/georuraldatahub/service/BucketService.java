@@ -3,6 +3,7 @@ package catdevs.georuraldatahub.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -17,6 +18,7 @@ import com.oracle.bmc.objectstorage.ObjectStorageClient;
 import com.oracle.bmc.objectstorage.model.ObjectSummary;
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest;
 import com.oracle.bmc.objectstorage.requests.GetObjectRequest;
+import com.oracle.bmc.objectstorage.requests.HeadObjectRequest;
 import com.oracle.bmc.objectstorage.requests.ListObjectsRequest;
 import com.oracle.bmc.objectstorage.requests.PutObjectRequest;
 
@@ -42,17 +44,16 @@ public class BucketService {
          */
 
         public List<String> listObjectsBucket() {
-                var request = ListObjectsRequest.builder()
-                                .namespaceName(props.namespace())
-                                .bucketName(props.bucketName())
-                                .build();
-
-                return client.listObjects(request)
-                                .getListObjects()
-                                .getObjects()
-                                .stream()
-                                .map(ObjectSummary::getName)
-                                .toList();
+                List<String> names = new ArrayList<>();
+                String start = null;
+                do {
+                        var result = client.listObjects(ListObjectsRequest.builder()
+                                        .namespaceName(props.namespace()).bucketName(props.bucketName())
+                                        .start(start).build()).getListObjects();
+                        result.getObjects().stream().map(ObjectSummary::getName).forEach(names::add);
+                        start = result.getNextStartWith();
+                } while (start != null && !start.isBlank());
+                return names;
         }
 
         public String uploadToSourceRawZone(MultipartFile file, Long sourceId, String hash, String filename)
@@ -198,6 +199,32 @@ public class BucketService {
                                 throw new IllegalArgumentException("Metadados geoespaciais excedem o limite.");
                         return objectMapper.readTree(bytes);
                 }
+        }
+
+        public String objectEtag(String objectName) {
+                return client.headObject(HeadObjectRequest.builder().namespaceName(props.namespace())
+                                .bucketName(props.bucketName()).objectName(objectName).build()).getETag();
+        }
+
+        public void deleteObjectIfUnchanged(String objectName, String etag) {
+                if (etag == null || etag.isBlank())
+                        throw new org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.CONFLICT, "Objeto sem versão verificável.");
+                try {
+                        client.deleteObject(DeleteObjectRequest.builder().namespaceName(props.namespace())
+                                        .bucketName(props.bucketName()).objectName(objectName).ifMatch(etag).build());
+                } catch (com.oracle.bmc.model.BmcException e) {
+                        if (e.getStatusCode() == 412)
+                                throw new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.CONFLICT,
+                                                "O objeto mudou. Atualize a listagem e confirme a exclusão novamente.");
+                        throw e;
+                }
+        }
+
+        public InputStream openObject(String objectName) {
+                return client.getObject(GetObjectRequest.builder().namespaceName(props.namespace())
+                                .bucketName(props.bucketName()).objectName(objectName).build()).getInputStream();
         }
 
         public void deleteObject(String objectName) {

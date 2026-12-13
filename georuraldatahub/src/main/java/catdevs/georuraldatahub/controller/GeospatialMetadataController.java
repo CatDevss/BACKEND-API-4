@@ -3,7 +3,6 @@ package catdevs.georuraldatahub.controller;
 import org.springframework.security.access.prepost.PreAuthorize;
 import catdevs.georuraldatahub.security.Permissions;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import catdevs.georuraldatahub.service.FileService;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -17,8 +16,8 @@ public class GeospatialMetadataController {
     }
 
     @PreAuthorize(Permissions.FILES_READ)
-    @GetMapping("/arquivos/{fileId}/metadados-geoespaciais")
-    public ResponseEntity<JsonNode> metadata(@PathVariable Long fileId) throws Exception {
-        return ResponseEntity.status(HttpStatus.OK).body(files.geospatialMetadata(fileId));
+    @GetMapping(value = "/arquivos/{fileId}/metadados-geoespaciais", produces = MediaType.APPLICATION_JSON_VALUE)
+    public String metadata(@PathVariable Long fileId) throws Exception {
+        return files.geospatialMetadata(fileId).toString();
     }
 }

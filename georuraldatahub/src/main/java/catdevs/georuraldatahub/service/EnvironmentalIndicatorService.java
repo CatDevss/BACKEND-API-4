@@ -69,7 +69,7 @@ public class EnvironmentalIndicatorService {
                         (sql.getErrorCode() == 6550 || sql.getErrorCode() == 4043 || sql.getErrorCode() == 4063
                                 || sql.getErrorCode() == 6508))
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                            "Visualizacao espacial ainda nao instalada ou invalida no Oracle. Confira o script opcional de mapa.");
+                            "Visualização espacial indisponível. Confira geodatalake_indicadores_mapa.sql no Oracle.");
             throw translate(e);
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Oracle retornou mapa invalido.", e);
@@ -150,7 +150,8 @@ public class EnvironmentalIndicatorService {
         }
     }
 
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    // Mesmo isolamento do relatorio agrupado ao executar pr_calcular_indicador.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public JsonNode calculateAndSave(long featureId, String indicator, JsonNode parameters) {
         positive(featureId);
         if (!java.util.Set.of("icv", "irl", "iapp", "isap", "iae", "idesmat", "ifc").contains(indicator)
@@ -163,7 +164,7 @@ public class EnvironmentalIndicatorService {
                 if (cause instanceof SQLException sql
                         && java.util.Set.of(6550, 4043, 4063, 6508).contains(sql.getErrorCode()))
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                            "Gravacao individual indisponivel. Instale e confira geodatalake_historico.sql no Oracle.");
+                            "Gravação individual indisponível. Confira geodatalake_indicadores_mapa.sql no Oracle.");
             throw translate(e);
         } catch (java.io.IOException e) {
             throw new IllegalStateException("Oracle retornou resultado invalido.", e);

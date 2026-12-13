@@ -21,7 +21,7 @@ class EnvironmentalFeatureNamesTest {
         for (String sql : java.util.List.of(search.getValue(), history.getValue())) {
             assertTrue(sql.contains("$.terrai_nome"));
             assertTrue(sql.indexOf("$.terrai_nome") < sql.indexOf("$.NM_MUN"));
-            assertFalse(sql.contains("fei_id_origem"));
+            assertTrue(sql.indexOf("fei_id_origem") > sql.indexOf("$.NM_MUN"));
         }
     }
     @Test void searchesIndicatorInsideCombinedCalculations() {

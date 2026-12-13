@@ -50,8 +50,8 @@ public class LegacySpatialLayerStore {
                 if (!Set.of("geojson", "json", "csv", "zip", "gpkg").contains(format))
                         throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                                         "Formato não suportado para carga espacial: " + format);
-                var version = versions.findFirstByFile_IdAndStatusAndLocationStartingWithOrderByVersionNumberDesc(
-                                fileId, VersionStatus.TRATADA, "tratada/")
+                var version = versions.findFirstByFile_IdAndStatusInAndLocationStartingWithOrderByVersionNumberDesc(
+                                fileId, Set.of(VersionStatus.TRATADA, VersionStatus.PUBLICADA), "tratada/")
                                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                                                 "Arquivo sem versão tratada pelo dicionário."));
                 if (layers.existsByVersion_File_Id(fileId))
@@ -76,7 +76,7 @@ public class LegacySpatialLayerStore {
                 // da requisição.
                 entityManager.refresh(dataset);
                 entityManager.refresh(version);
-                if (version.getStatus() != VersionStatus.TRATADA || !input.location().equals(version.getLocation())
+                if (!Set.of(VersionStatus.TRATADA, VersionStatus.PUBLICADA).contains(version.getStatus()) || !input.location().equals(version.getLocation())
                                 || !input.location().startsWith("tratada/")
                                 || !file.getId().equals(version.getFile().getId())
                                 || dataset.getFiles().stream().noneMatch(f -> f.getId().equals(input.fileId()))
